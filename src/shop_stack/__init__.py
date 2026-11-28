@@ -4,7 +4,7 @@ import pandas as pd
 from pathlib import Path
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
-from . import db, loading, reports, warehouse as wh
+from . import db, extract as ext, loading, reports, warehouse as wh
 
 
 @click.group()
@@ -111,3 +111,33 @@ def report(metric, warehouse):
             "to load data, then `shop build` to rebuild the warehouse."
         )
     click.echo(report_df)
+
+
+@main.command()
+@click.option(
+    "--from", 
+    "start_date", 
+    required=True,
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+)
+@click.option(
+    "--to", 
+    "end_date", 
+    required=True,
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+)
+@click.option(
+    "--dry-run", 
+    is_flag=True
+)
+@click.option(
+    "--max-gb", 
+    default=5.0, 
+    show_default=True,
+    type=float,
+)
+def extract(start_date, end_date, dry_run, max_gb):
+    try:
+        ext.extract(start_date, end_date, dry_run, max_gb)
+    except Exception as e:
+        raise click.ClickException(f"Failed to extract: {e}.")
