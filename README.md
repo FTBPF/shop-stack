@@ -2,7 +2,7 @@
 
   Shop Stack is a Python-based ETL project that extracts data from CSV and Parquet files, processes it using DuckDB, and loads it into a PostgreSQL database using SQLAlchemy.
 
-  The project provides a command-line interface (CLI) to manage the database schema and load data into the database.
+  The project also extracts data from Google BigQuery, builds a DuckDB data warehouse, and provides analytical reports through a command-line interface (CLI).
 
   For a detailed explanation of the project's technical decisions and implementation choices, see `project/DECISIONS.md`.
 
@@ -11,6 +11,7 @@
   - Python 3.14+
   - [PostgreSQL](https://www.postgresql.org/)
   - [uv](https://docs.astral.sh/uv/)
+  - Google Cloud project with access to BigQuery (for BigQuery extraction)
 
   ## Installation
 
@@ -70,6 +71,44 @@
 
   This command removes the project tables from the database. Existing data stored in those tables will be lost.
 
+
+  ### `shop extract`
+
+  Extracts data from Google BigQuery and saves it as Parquet files inside the `extract/` directory
+
+  ```bash
+  uv run shop extract --from <start_date> --to <end_date>
+  ```
+
+  #### Options
+
+  | Option | Required | Description |
+  |---|---|---|
+  | `--from` | Yes | Start date of the extraction period. |
+  | `--to` | Yes | End date of the extraction period. |
+  | `--dry-run` | No | Estimates the extraction cost without creating any files. |
+  | `--max-gb` | No | Maximum allowed estimated data processing in GB. Default is 5GB. | 
+
+  The date range is inclusive of both the start and end dates.
+
+  Before extracting data, the command estimates the amount of data processed by all BigQuery queries. If the estimated amount exceeds --max-gb, the extraction is stopped.
+
+  The extraction process:
+
+  1. Connects to Google BigQuery.
+
+  2. Estimates the amount of data processed by each query.
+  
+  3. Checks whether the estimated cost exceeds the configured maximum.
+  
+  4. Executes the extraction queries.
+  
+  5. Saves the results as Parquet files in the extract/ directory.
+
+  The generated filenames include the table name and extraction date range, for example:
+   - users_2025-01-01_2025-12-31.parquet
+   - orders_2025-01-01_2025-12-31.parquet
+   - events_2025-01-01_2025-12-31.parquet
 
   ### `shop load`
 
@@ -134,6 +173,67 @@
 
   The loader uses a single database transaction so that changes can be rolled back if the loading process fails.
 
+
+  ### `shop build`
+
+  Builds the DuckDB data warehouse using the data stored in PostgreSQL.
+
+  ```bash
+  uv run shop build
+  ```
+
+  #### Options
+
+  | Option | Required | Description |
+  |---|---|---|
+  | `--warehouse` | No | Name of the warehouse to create/rebuild. |
+
+  The command creates or rebuilds the warehouse.duckdb database.
+
+  The warehouse follows a star schema and contains the following tables:
+
+   - dim_customer
+   - dim_product
+   - dim_date
+   - fact_order_items
+   - fact_events
+
+  The build process:
+  1. Connects to PostgreSQL.
+  2. Attaches the PostgreSQL database to DuckDB.
+  3. Executes the warehouse SQL scripts.
+  4. Creates the dimension and fact tables in DuckDB.
+
+  The warehouse is rebuilt from the data currently stored in PostgreSQL. Therefore, run `shop load` before `shop build` whenever new source data has been extracted.
+
+
+  ### `shop report`
+
+  Runs analytical reports against the DuckDB data warehouse.
+
+  ```bash
+  uv run shop report <report-name>
+  ```
+
+  #### Available reports
+
+  | Report | Description |
+  |---|---|
+  | `revenue` | Monthly revenue. |
+  | `margin` | Profit margin analysis. |
+  | `returns` | Returned items by product category. |
+  | `sources` | Analysis of traffic sources. |
+  | `funnel` | Number of sessions reaching each shopping funnel stage and their conversion percentages. |
+  | `retention` | Customer retention by acquisition cohort and subsequent months. |
+
+  #### Options
+
+  | Option | Required | Description |
+  |---|---|---|
+  | `--warehouse` | No | Path to the DuckDB warehouse. |
+
+  Reports are executed using SQL queries stored in `sql/reports/`. Results are returned as pandas DataFrames and displayed in the terminal.
+
   ## Testing
   Database integration tests require a dedicated test database configured via `SHOP_TEST_DB_URL` (tables in this database will be dropped and recreated during test runs)
   
@@ -153,7 +253,9 @@
   ├── src/
   │   └── shop_stack/
   │       ├── sql/
+  │       │   └── reports/
   │       ├── db.py
+  │       ├── extract.py
   │       ├── loading.py
   │       ├── reports.py
   │       ├── warehouse.py
@@ -161,16 +263,19 @@
   ├── tests/
   ├── project/
   │   └── DECISIONS.md
+  ├── extract/
   ├── fixtures/
   ├── pyproject.toml
   └── README.md
   ```
 
-  - `sql/` – SQL scripts used for database operations and data merging.
+  - `sql/` – SQL scripts used for database operations, data merging and analytical reports.
   - `db.py` – Database connection and schema management.
+  - `extract.py` – BigQuery extraction and Parquet file generation.
   - `loading.py` – Data loading and ETL logic.
   - `warehouse.py` – Builds the DuckDB data warehouse by extracting and transforming data from PostgreSQL into a star schema.
   - `reports.py` – Executes analytical SQL reports against the DuckDB warehouse and returns the results.
   - `tests/` – Automated tests.
   - `project/DECISIONS.md` – Documents the technical decisions and implementation choices made throughout the project.
+  - `extract/` – Parquet files generated during the extraction process.
   - `fixtures/` – Sample data files used for testing.
