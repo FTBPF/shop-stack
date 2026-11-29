@@ -4,7 +4,7 @@ import pandas as pd
 from pathlib import Path
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
-from . import db, extract as ext, loading, reports, warehouse as wh
+from . import db, extraction as ext, loading, reports, warehouse as wh
 
 
 @click.group()
