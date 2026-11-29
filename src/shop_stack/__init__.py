@@ -137,6 +137,8 @@ def report(metric, warehouse):
     type=float,
 )
 def extract(start_date, end_date, dry_run, max_gb):
+    if start_date > end_date:
+        raise click.ClickException("Start date must be earlier than end date.")
     try:
         ext.extract(start_date, end_date, dry_run, max_gb)
     except Exception as e:

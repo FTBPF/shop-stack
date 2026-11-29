@@ -114,7 +114,7 @@ def estimate_queries_cost(client, params):
     return total_gb
 
 
-def extract_table(client, table, sql, params):
+def extract_table(client, table, sql, params, start_date, end_date):
     """Executes a query and saves its results as a Parquet file inside 'extract/'."""
     
     config = bigquery.QueryJobConfig(
@@ -125,7 +125,8 @@ def extract_table(client, table, sql, params):
     job = client.query(sql, job_config=config)
     result = job.to_arrow()
 
-    output_path = EXTRACT_DIR / f"{table}.parquet"
+    filename = f"{table}_{start_date.strftime("%Y-%m-%d")}-{end_date.strftime("%Y-%m-%d")}.parquet"
+    output_path = EXTRACT_DIR / filename
     pq.write_table(result, output_path)
 
     print(f"{table}: saved {result.num_rows} rows to {output_path}.")
@@ -155,4 +156,4 @@ def extract(start_date, end_date, dry_run, max_gb):
     EXTRACT_DIR.mkdir(parents=True, exist_ok=True)
 
     for table, sql in EXTRACT_QUERIES.items():
-        extract_table(client, table, sql, params)
+        extract_table(client, table, sql, params, start_date, end_date)
