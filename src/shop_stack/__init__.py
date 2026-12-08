@@ -25,7 +25,7 @@ def init():
     with engine.begin() as conn:
         try:
             db.init_schema(conn)
-            click.echo("Created Schema.")
+            click.echo("Schema Initialized.")
         except OperationalError as e:
             raise click.ClickException(f"Failed to init the database: {e}")
 
@@ -44,6 +44,38 @@ def drop():
             click.echo("Dropped existing schema.")
         except OperationalError as e:
                     raise click.ClickException(f"Failed to drop the database: {e}")
+
+
+@main.command()
+@click.option(
+    "--from", 
+    "start_date", 
+    required=True,
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+)
+@click.option(
+    "--to", 
+    "end_date", 
+    required=True,
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+)
+@click.option(
+    "--dry-run", 
+    is_flag=True
+)
+@click.option(
+    "--max-gb", 
+    default=5.0, 
+    show_default=True,
+    type=float,
+)
+def extract(start_date, end_date, dry_run, max_gb):
+    if start_date > end_date:
+        raise click.ClickException("Start date must be earlier than end date.")
+    try:
+        ext.extract(start_date, end_date, dry_run, max_gb)
+    except Exception as e:
+        raise click.ClickException(f"Failed to extract: {e}.")
 
 
 @main.command()
@@ -110,36 +142,4 @@ def report(metric, warehouse):
             "No data available. Run `shop load --source fixtures` "
             "to load data, then `shop build` to rebuild the warehouse."
         )
-    click.echo(report_df)
-
-
-@main.command()
-@click.option(
-    "--from", 
-    "start_date", 
-    required=True,
-    type=click.DateTime(formats=["%Y-%m-%d"]),
-)
-@click.option(
-    "--to", 
-    "end_date", 
-    required=True,
-    type=click.DateTime(formats=["%Y-%m-%d"]),
-)
-@click.option(
-    "--dry-run", 
-    is_flag=True
-)
-@click.option(
-    "--max-gb", 
-    default=5.0, 
-    show_default=True,
-    type=float,
-)
-def extract(start_date, end_date, dry_run, max_gb):
-    if start_date > end_date:
-        raise click.ClickException("Start date must be earlier than end date.")
-    try:
-        ext.extract(start_date, end_date, dry_run, max_gb)
-    except Exception as e:
-        raise click.ClickException(f"Failed to extract: {e}.")
+    click.echo(report_df.to_string())

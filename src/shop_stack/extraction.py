@@ -68,10 +68,10 @@ EXTRACT_QUERIES = {
 
 def get_client():
     """Creates and Returns a BigQuery client."""
-    project = os.environ["SHOP_BQ_PROJECT"]
+    project = os.environ.get("SHOP_BQ_PROJECT")
 
     if not project:
-        raise ValueError("SHOP_BQ_PROJECT environment variable is missing.")
+        raise ValueError("SHOP_BQ_PROJECT environment variable is missing")
 
     return bigquery.Client(project=project)
 
@@ -80,6 +80,7 @@ def get_date_parameters(start_date, end_date):
     """
     Returns BigQuery parameters for the start and end dates.
     The end date is increased by one day to make the range inclusive.
+    N ADICONAR UM DIA, DIZER NO README QUE O DIA FINAL N É INCLUÍDO
     """
     end_date += dt.timedelta(days=1)
 
@@ -92,6 +93,8 @@ def get_date_parameters(start_date, end_date):
 def estimate_queries_cost(client, params):
     """
     Estimates the total data processed by all queries in GB.
+    EXPECIFICAR NO README O USO DE 1000**3 ou 1024**3
+    N FAZER TANTAS DIVISOES NEM PRINTS DENTRO DA FUNCAO
     """
     total_bytes = 0
 
@@ -136,6 +139,7 @@ def extract_table(client, table, sql, params, start_date, end_date):
 def extract(start_date, end_date, dry_run, max_gb):
     """
     Estimates query costs and extracts BigQuery tables to Parquet files.
+    PASSAR O CLIENT NO INIT, FICA MAIS FACIL DE TESTAR E VALIDAR
     """
     client = get_client()
 
