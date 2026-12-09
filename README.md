@@ -111,8 +111,6 @@
   | `--dry-run` | No | Estimates the extraction cost without creating any files. |
   | `--max-gb` | No | Maximum allowed estimated data processing in GB. Default is 5GB. | 
 
-  The date range is inclusive of both the start and end dates.
-
   Before extracting data, the command estimates the amount of data processed by all BigQuery queries.
   
   The estimate is displayed in GB for each table, followed by the total estimated amount. GB is calculated using the decimal convention:
@@ -278,17 +276,17 @@
   shop-stack/
   ├── src/
   │   └── shop_stack/
-  │   │   ├── sql/
-  │   │   ├── bigquery/
-  │   │   │   └── extract/
-  │   │   ├── postgres/
-  │   │   │   ├── schema/
-  │   │   │   └── merge/
-  │   │   └── duckdb/
-  │   │       ├── reports/
-  │   │       └── warehouse.sql
+  │   │   └── sql/
+  │   │       ├── bigquery/
+  │   │       │   └── extraction/
+  │   │       ├── postgres/
+  │   │       │   ├── schema/
+  │   │       │   └── merge/
+  │   │       └── duckdb/
+  │   │           ├── reports/
+  │   │           └── warehouse.sql
   │   ├── db.py
-  │   ├── extract.py
+  │   ├── extraction.py
   │   ├── loading.py
   │   ├── reports.py
   │   ├── warehouse.py
@@ -304,7 +302,7 @@
 
   - `sql/` – Contains SQL queries organized by database system and purpose: BigQuery extraction queries, PostgreSQL schema and merge scripts, and DuckDB warehouse and analytical report queries.
   - `db.py` – Database connection and schema management.
-  - `extract.py` – BigQuery extraction and Parquet file generation.
+  - `extraction.py` – BigQuery extraction and Parquet file generation.
   - `loading.py` – Data loading and ETL logic.
   - `warehouse.py` – Builds the DuckDB data warehouse by extracting and transforming data from PostgreSQL into a star schema.
   - `reports.py` – Executes analytical SQL reports against the DuckDB warehouse and returns the results.

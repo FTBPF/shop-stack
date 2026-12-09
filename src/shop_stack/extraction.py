@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import pyarrow.parquet as pq
+
 from google.cloud import bigquery
 
 EXTRACT_DIR = Path("extract")
@@ -62,7 +63,7 @@ def extract_table(client, table, sql, params, start_date, end_date):
     job = client.query(sql, job_config=config)
     result = job.to_arrow()
 
-    filename = f"{table}_{start_date.strftime('%Y-%m-%d')}-{end_date.strftime('%Y-%m-%d')}.parquet"
+    filename = f"{table}_{start_date.strftime('%Y-%m-%d')}_{end_date.strftime('%Y-%m-%d')}.parquet"
     output_path = EXTRACT_DIR / filename
     pq.write_table(result, output_path)
 

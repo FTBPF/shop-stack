@@ -43,7 +43,7 @@ def drop():
             db.drop_schema(conn)
             click.echo("Dropped existing schema.")
         except OperationalError as e:
-                    raise click.ClickException(f"Failed to drop the database: {e}")
+            raise click.ClickException(f"Failed to drop the database: {e}")
 
 
 @main.command()
