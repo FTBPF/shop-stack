@@ -7,7 +7,7 @@ from google.cloud import bigquery
 
 EXTRACT_DIR = Path("extract")
 
-SQL_DIR = Path(__file__).parent / "sql" / "bigquery" / "extract"
+SQL_DIR = Path(__file__).parent / "sql" / "bigquery" / "extraction"
 
 EXTRACT_QUERIES = {
     "users": "users.sql",
@@ -30,43 +30,25 @@ def get_client():
 def get_date_parameters(start_date, end_date):
     """
     Returns BigQuery parameters for the start and end dates.
-    The end date is increased by one day to make the range inclusive.
-    N ADICONAR UM DIA, DIZER NO README QUE O DIA FINAL N É INCLUÍDO
     """
-    end_date += dt.timedelta(days=1)
-
     return [
         bigquery.ScalarQueryParameter("start_date", "TIMESTAMP", start_date),
         bigquery.ScalarQueryParameter("end_date", "TIMESTAMP", end_date)
     ]
 
 
-def estimate_queries_cost(client, params):
+def estimate_queries_cost(client, sql, params):
     """
-    Estimates the total data processed by all queries in GB.
-    EXPECIFICAR NO README O USO DE 1000**3 ou 1024**3
-    N FAZER TANTAS DIVISOES NEM PRINTS DENTRO DA FUNCAO
+    Estimates the data processed by a query in bytes.
     """
-    total_bytes = 0
+    config = bigquery.QueryJobConfig(
+        query_parameters=params,
+        dry_run=True,
+        use_query_cache=False,
+    )
+    job = client.query(sql, job_config=config)
 
-    for table, sql_file in EXTRACT_QUERIES.items():
-        sql = (SQL_DIR / sql_file).read_text()
-        config = bigquery.QueryJobConfig(
-            query_parameters=params,
-            dry_run=True,
-            use_query_cache=False,
-        )
-
-        job = client.query(sql, job_config=config)
-        bytes_processed = job.total_bytes_processed
-
-        print(f"{table}: {bytes_processed / 1e9:.3f} GB")
-        total_bytes += bytes_processed
-
-    total_gb = total_bytes / 1e9
-    print(f"Total estimated: {total_gb:.3f} GB")
-
-    return total_gb
+    return job.total_bytes_processed
 
 
 def extract_table(client, table, sql, params, start_date, end_date):
@@ -88,16 +70,23 @@ def extract_table(client, table, sql, params, start_date, end_date):
     
 
 
-def extract(start_date, end_date, dry_run, max_gb):
+def extract(client, start_date, end_date, dry_run, max_gb):
     """
     Estimates query costs and extracts BigQuery tables to Parquet files.
-    PASSAR O CLIENT NO INIT, FICA MAIS FACIL DE TESTAR E VALIDAR
     """
-    client = get_client()
-
     params = get_date_parameters(start_date, end_date)
 
-    total_gb = estimate_queries_cost(client, params)
+    query_costs = {}
+    total_bytes = 0
+
+    for table, sql_file in EXTRACT_QUERIES.items():
+        sql = (SQL_DIR / sql_file).read_text()
+        bytes_processed = estimate_queries_cost(client, sql, params)
+
+        query_costs[table] = bytes_processed
+        total_bytes += bytes_processed
+    
+    total_gb = total_bytes / 1e9
 
     if total_gb > max_gb:
         raise ValueError(
@@ -106,11 +95,12 @@ def extract(start_date, end_date, dry_run, max_gb):
         )
 
     if dry_run:
-        print("\nDry-run complete. No files were extracted.")
-        return
+        return query_costs, total_gb
 
     EXTRACT_DIR.mkdir(parents=True, exist_ok=True)
 
     for table, sql_file in EXTRACT_QUERIES.items():
         sql = (SQL_DIR / sql_file).read_text()
         extract_table(client, table, sql, params, start_date, end_date)
+
+    return query_costs, total_gb

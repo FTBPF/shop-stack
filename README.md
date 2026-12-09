@@ -100,6 +100,8 @@
   uv run shop extract --from <start_date> --to <end_date>
   ```
 
+  The extraction date range includes the start date (`--from`) but excludes the end date (`--to`). For example, to extract all data from January 2025, use `--from 2025-01-01 --to 2025-02-01`.
+
   #### Options
 
   | Option | Required | Description |
@@ -111,7 +113,14 @@
 
   The date range is inclusive of both the start and end dates.
 
-  Before extracting data, the command estimates the amount of data processed by all BigQuery queries. If the estimated amount exceeds `--max-gb`, the extraction is stopped.
+  Before extracting data, the command estimates the amount of data processed by all BigQuery queries.
+  
+  The estimate is displayed in GB for each table, followed by the total estimated amount. GB is calculated using the decimal convention:
+  
+   - 1 GB = 1,000,000,000 bytes (1000**3).
+
+  The dry run estimates the data processed without executing the queries or extracting the data.
+  If the estimated amount exceeds `--max-gb`, the extraction is stopped.
 
   The extraction process:
 

@@ -70,12 +70,22 @@ def drop():
     type=float,
 )
 def extract(start_date, end_date, dry_run, max_gb):
-    if start_date > end_date:
+    if start_date >= end_date:
         raise click.ClickException("Start date must be earlier than end date.")
     try:
-        ext.extract(start_date, end_date, dry_run, max_gb)
+        client = ext.get_client()
+
+        query_costs, total_gb = ext.extract(client, start_date, end_date, dry_run, max_gb)
     except Exception as e:
         raise click.ClickException(f"Failed to extract: {e}.")
+
+    for table, bytes_processed in query_costs.items():
+        print(f"{table}: {bytes_processed / 1e9:.3f} GB")
+
+    print(f"Total estimated: {total_gb:.3f} GB")
+
+    if dry_run:
+        print("Dry run completed. No data was extracted.")
 
 
 @main.command()
