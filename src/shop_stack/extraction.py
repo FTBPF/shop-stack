@@ -7,63 +7,14 @@ from google.cloud import bigquery
 
 EXTRACT_DIR = Path("extract")
 
+SQL_DIR = Path(__file__).parent / "sql" / "bigquery" / "extract"
+
 EXTRACT_QUERIES = {
-    "users": """
-        SELECT
-            id,
-            first_name,
-            country,
-            traffic_source,
-            created_at
-        FROM `bigquery-public-data.thelook_ecommerce.users`
-    """,
-
-    "products": """
-        SELECT
-            id,
-            name,
-            category,
-            brand,
-            department,
-            cost,
-            retail_price
-        FROM `bigquery-public-data.thelook_ecommerce.products`
-    """,
-
-    "orders": """
-        SELECT
-            order_id,
-            user_id,
-            status,
-            created_at
-        FROM `bigquery-public-data.thelook_ecommerce.orders`
-        WHERE created_at >= @start_date AND created_at < @end_date
-    """,
-
-    "order_items": """
-        SELECT
-            oi.id,
-            oi.order_id,
-            oi.product_id,
-            oi.status,
-            oi.created_at,
-            oi.sale_price
-        FROM `bigquery-public-data.thelook_ecommerce.order_items` AS oi
-        JOIN `bigquery-public-data.thelook_ecommerce.orders` AS o ON oi.order_id = o.order_id
-        WHERE o.created_at >= @start_date AND o.created_at < @end_date
-    """,
-
-    "events": """
-        SELECT
-            id,
-            user_id,
-            session_id,
-            sequence_number,
-            created_at,
-            event_type
-        FROM `bigquery-public-data.thelook_ecommerce.events`
-        WHERE created_at >= @start_date AND created_at < @end_date
-    """,
+    "users": "users.sql",
+    "products": "products.sql",
+    "orders": "orders.sql",
+    "order_items": "order_items.sql",
+    "events": "events.sql",
 }
 
 def get_client():
@@ -98,7 +49,8 @@ def estimate_queries_cost(client, params):
     """
     total_bytes = 0
 
-    for table, sql in EXTRACT_QUERIES.items():
+    for table, sql_file in EXTRACT_QUERIES.items():
+        sql = (SQL_DIR / sql_file).read_text()
         config = bigquery.QueryJobConfig(
             query_parameters=params,
             dry_run=True,
@@ -128,7 +80,7 @@ def extract_table(client, table, sql, params, start_date, end_date):
     job = client.query(sql, job_config=config)
     result = job.to_arrow()
 
-    filename = f"{table}_{start_date.strftime("%Y-%m-%d")}-{end_date.strftime("%Y-%m-%d")}.parquet"
+    filename = f"{table}_{start_date.strftime('%Y-%m-%d')}-{end_date.strftime('%Y-%m-%d')}.parquet"
     output_path = EXTRACT_DIR / filename
     pq.write_table(result, output_path)
 
@@ -159,5 +111,6 @@ def extract(start_date, end_date, dry_run, max_gb):
 
     EXTRACT_DIR.mkdir(parents=True, exist_ok=True)
 
-    for table, sql in EXTRACT_QUERIES.items():
+    for table, sql_file in EXTRACT_QUERIES.items():
+        sql = (SQL_DIR / sql_file).read_text()
         extract_table(client, table, sql, params, start_date, end_date)

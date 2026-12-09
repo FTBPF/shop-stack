@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from . import db
 
 THIS_DIR = Path(__file__).parent
-WAREHOUSE_SQL = THIS_DIR / "sql" / "warehouse.sql"
+WAREHOUSE_SQL = THIS_DIR / "sql" / "duckdb" / "warehouse.sql"
 
 
 def build_warehouse(warehouse_path, db_url=None):

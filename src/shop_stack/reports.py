@@ -2,7 +2,7 @@ from pathlib import Path
 import duckdb
 
 THIS_DIR = Path(__file__).parent
-REPORTS_DIR = THIS_DIR / "sql" / "reports"
+REPORTS_DIR = THIS_DIR / "sql" / "duckdb" / "reports"
 
 
 def run_duck_query(conn, report_name):

@@ -5,9 +5,10 @@ import sqlalchemy as sa
 
 THIS_DIR = pathlib.Path(__file__).parent
 
-INIT_FILE = THIS_DIR / "sql" / "oltp-init.sql"
-DROP_FILE = THIS_DIR / "sql" / "oltp-drop.sql"
+SQL_DIR = THIS_DIR / "sql" / "postgres" / "schema"
 
+INIT_FILE = SQL_DIR / "oltp-init.sql"
+DROP_FILE = SQL_DIR / "oltp-drop.sql"
 
 DEFAULT_URL = 'postgresql+psycopg://'
 

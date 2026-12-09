@@ -4,7 +4,7 @@ from pathlib import Path
 import sqlalchemy as sa
 import uuid
 
-SQL_DIR = Path(__file__).parent / "sql"
+SQL_DIR = Path(__file__).parent / "sql" / "postgres" / "merge"
 
 READERS = {
     ".csv": "SELECT * FROM read_csv(?)",

@@ -1,8 +1,6 @@
   # Shop Stack
 
-  Shop Stack is a Python-based ETL project that extracts data from CSV and Parquet files, processes it using DuckDB, and loads it into a PostgreSQL database using SQLAlchemy.
-
-  The project also extracts data from Google BigQuery, builds a DuckDB data warehouse, and provides analytical reports through a command-line interface (CLI).
+  Shop Stack is a Python-based ETL project that extracts data from Google BigQuery into Parquet files, loads it into a PostgreSQL database using SQLAlchemy, builds a DuckDB data warehouse, and provides analytical reports through a command-line interface (CLI).
 
   For a detailed explanation of the project's technical decisions and implementation choices, see `project/DECISIONS.md`.
 
@@ -46,10 +44,32 @@
 
   For a complete list of available PostgreSQL environment variables and their descriptions, refer to the [PostgreSQL documentation - Environment Variables](https://www.postgresql.org/docs/current/libpq-envars.html).
 
+  ## BigQuery Connection
+
+  The `shop extract` command reads from the public dataset `bigquery-public-data.thelook_ecommerce`. The dataset is free to access, but query costs are billed to your own Google Cloud project, so you need a project with the BigQuery API enabled.
+
+  1. Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install).
+
+  2. Authenticate with Application Default Credentials, which the BigQuery Python client uses automatically:
+
+     ```bash
+     gcloud auth application-default login
+     ```
+
+  3. Set the project that will be billed for the queries:
+
+     ```bash
+     export SHOP_BQ_PROJECT=<your-gcp-project-id>
+     ```
+
+  If `SHOP_BQ_PROJECT` is not set, the extraction fails before any query is run.
+
+  Before extracting, Shop Stack runs a dry run of each query to estimate how much data it will process. Estimates are reported in decimal gigabytes (1 GB = 10^9 bytes), the same unit BigQuery uses for billing. Run `shop extract --dry-run` to see the estimate without extracting anything.
+
   ## CLI Commands
 
   All commands can be executed using `uv run shop`, which runs the CLI within the project's virtual environment.
-  It is also possible to setup first the virtual environment using `source .venv/bin/activate`, and then running the commands with `shop`.
+  It is also possible to activate first the virtual environment and then running the commands with `shop`.
 
   ### `shop db init`
 
@@ -84,26 +104,22 @@
 
   | Option | Required | Description |
   |---|---|---|
-  | `--from` | Yes | Start date of the extraction period. |
-  | `--to` | Yes | End date of the extraction period. |
+  | `--from` | Yes | Start date of the extraction period. Must follow the YYYY-MM-DD format (e.g. 2025-01-01). |
+  | `--to` | Yes | End date of the extraction period. Must follow the YYYY-MM-DD format (e.g. 2025-12-01). |
   | `--dry-run` | No | Estimates the extraction cost without creating any files. |
   | `--max-gb` | No | Maximum allowed estimated data processing in GB. Default is 5GB. | 
 
   The date range is inclusive of both the start and end dates.
 
-  Before extracting data, the command estimates the amount of data processed by all BigQuery queries. If the estimated amount exceeds --max-gb, the extraction is stopped.
+  Before extracting data, the command estimates the amount of data processed by all BigQuery queries. If the estimated amount exceeds `--max-gb`, the extraction is stopped.
 
   The extraction process:
 
   1. Connects to Google BigQuery.
-
   2. Estimates the amount of data processed by each query.
-  
   3. Checks whether the estimated cost exceeds the configured maximum.
-  
   4. Executes the extraction queries.
-  
-  5. Saves the results as Parquet files in the extract/ directory.
+  5. Saves the results as Parquet files in the `extract/` directory.
 
   The generated filenames include the table name and extraction date range, for example:
    - users_2025-01-01_2025-12-31.parquet
@@ -112,13 +128,13 @@
 
   ### `shop load`
 
-  Loads the source data into the PostgreSQL database.
+  Loads the data into the PostgreSQL database.
 
   ```bash
   uv run shop load --source <source-directory>
   ```
 
-  By default, the command reads the source files from the `extract/` directory, which contains the Parquet files generated during the BigQuery extraction process.
+  By default, the command reads the files from the `extract/` directory, which contains the Parquet files generated during the BigQuery extraction process.
 
   #### Options
 
@@ -143,11 +159,10 @@
   The loading process:
 
   1. Creates a load batch to track the execution.
-  2. Reads matching CSV and Parquet files from the source directory using DuckDB.
-  3. Loads the data into PostgreSQL using SQL MERGE statements.
-  4. Inserts new records and updates existing ones.
-  5. Reports the number of records read, inserted and updated for each table.
-  6. Marks the load batch as successful when the process completes.
+  2. Reads matching CSV and Parquet files from the source directory.
+  3. Loads the data into PostgreSQL using SQL MERGE statements (inserts new records and updates existing ones).
+  4. Reports the number of records read, inserted and updated for each table.
+  5. Marks the load batch as successful when the process completes.
 
   The loader identifies which database table each file belongs to through its filename prefix. For each target table, it searches for files following the naming convention `{table_name}*.csv` or `{table_name}*.parquet`.
 
@@ -163,6 +178,8 @@
 
   The loader supports both CSV and Parquet formats. Files that do not match one of the expected table prefixes are ignored.
 
+  The loader processes tables in a predefined order to respect foreign key dependencies between them. Parent tables must be loaded before the tables that reference them; otherwise, foreign key constraint violations may occur.
+
   The loading process supports the following tables:
 
   - `users`
@@ -171,7 +188,9 @@
   - `order_items`
   - `events`
 
-  The loader uses a single database transaction so that changes can be rolled back if the loading process fails.
+  This order is defined internally by the loader, so files do not need to be manually ordered in the source directory.
+  
+  The loader uses a single database transaction so that changes are rolled back if the loading process fails.
 
 
   ### `shop build`
@@ -188,7 +207,7 @@
   |---|---|---|
   | `--warehouse` | No | Name of the warehouse to create/rebuild. |
 
-  The command creates or rebuilds the warehouse.duckdb database.
+  The command creates or rebuilds the **warehouse.duckdb** database.
 
   The warehouse follows a star schema and contains the following tables:
 
@@ -199,10 +218,8 @@
    - fact_events
 
   The build process:
-  1. Connects to PostgreSQL.
-  2. Attaches the PostgreSQL database to DuckDB.
-  3. Executes the warehouse SQL scripts.
-  4. Creates the dimension and fact tables in DuckDB.
+  1. Attaches the PostgreSQL database to DuckDB.
+  2. Creates the dimension and fact tables in DuckDB from PostgreSQL data.
 
   The warehouse is rebuilt from the data currently stored in PostgreSQL. Therefore, run `shop load` before `shop build` whenever new source data has been extracted.
 
@@ -252,14 +269,21 @@
   shop-stack/
   ├── src/
   │   └── shop_stack/
-  │       ├── sql/
-  │       │   └── reports/
-  │       ├── db.py
-  │       ├── extract.py
-  │       ├── loading.py
-  │       ├── reports.py
-  │       ├── warehouse.py
-  │       └── __init__.py
+  │   │   ├── sql/
+  │   │   ├── bigquery/
+  │   │   │   └── extract/
+  │   │   ├── postgres/
+  │   │   │   ├── schema/
+  │   │   │   └── merge/
+  │   │   └── duckdb/
+  │   │       ├── reports/
+  │   │       └── warehouse.sql
+  │   ├── db.py
+  │   ├── extract.py
+  │   ├── loading.py
+  │   ├── reports.py
+  │   ├── warehouse.py
+  │   └── __init__.py
   ├── tests/
   ├── project/
   │   └── DECISIONS.md
@@ -269,7 +293,7 @@
   └── README.md
   ```
 
-  - `sql/` – SQL scripts used for database operations, data merging and analytical reports.
+  - `sql/` – Contains SQL queries organized by database system and purpose: BigQuery extraction queries, PostgreSQL schema and merge scripts, and DuckDB warehouse and analytical report queries.
   - `db.py` – Database connection and schema management.
   - `extract.py` – BigQuery extraction and Parquet file generation.
   - `loading.py` – Data loading and ETL logic.
@@ -279,3 +303,6 @@
   - `project/DECISIONS.md` – Documents the technical decisions and implementation choices made throughout the project.
   - `extract/` – Parquet files generated during the extraction process.
   - `fixtures/` – Sample data files used for testing.
+
+  ---
+  Created by Francisco Figueiredo, 2026
