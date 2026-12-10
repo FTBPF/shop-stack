@@ -264,7 +264,7 @@
   Run the tests using pytest:
 
   ```bash
-  export SHOP_TEST_DB_URL="postgresql+psycopg://user:password@localhost:5432/shop_stack_test"
+  export SHOP_TEST_DB_URL="postgresql+psycopg://user:password@localhost:5432/shop-stack-test"
   uv run pytest
   ```
 
